@@ -21,16 +21,11 @@ jobs:
       - run: |
           BUILD_FILE=$(find . -name "build.gradle" -type f | head -n 1)
           echo "BUILD_FILE=$BUILD_FILE"
-          echo "=== BEFORE FIX ==="
-          cat "$BUILD_FILE"
-          # Delete ANY line with officialMojangMapping - both old and my wrong fix
+          # Remove old broken line
           sed -i "/officialMojangMapping/d" "$BUILD_FILE"
-          echo "=== AFTER FIX ==="
-          cat "$BUILD_FILE"
-          echo "DIR=$(dirname "$BUILD_FILE")" >> $GITHUB_ENV
-      - run: gradle build
-        working-directory: ${{ env.DIR }}
-      - uses: actions/upload-artifact@v4
-        with:
-          name: MewTierTester-jar
-          path: ${{ env.DIR }}/build/libs/*.jar
+          # Find MC version from build.gradle or gradle.properties
+          MC=$(grep -rhoP 'minecraft_version\s*=\s*["'\'']?\K[0-9]+\.[0-9]+(\.[0-9]+)?' . --exclude-dir=.git | head -n 1)
+          if [ -z "$MC" ]; then MC="1.21.1"; fi
+          echo "MC VERSION = $MC"
+          # If no mappings line exists, add Yarn mappings
+          if !
