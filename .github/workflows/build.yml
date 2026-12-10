@@ -12,16 +12,18 @@ jobs:
         with:
           java-version: '21'
           distribution: 'temurin'
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.11.1'
       - run: |
           unzip -o MewTierTester-26.3.zip
           ls -R
       - run: |
-          GRADLEW=$(find . -name gradlew -type f | head -n 1)
-          echo "Found: $GRADLEW"
-          DIR=$(dirname "$GRADLEW")
+          BUILD_FILE=$(find . -name "build.gradle*" -type f | head -n 1)
+          echo "Found: $BUILD_FILE"
+          DIR=$(dirname "$BUILD_FILE")
           echo "DIR=$DIR" >> $GITHUB_ENV
-          chmod +x "$GRADLEW"
-      - run: ./gradlew build
+      - run: gradle build
         working-directory: ${{ env.DIR }}
       - uses: actions/upload-artifact@v4
         with:
