@@ -20,28 +20,26 @@ jobs:
           ls -R
       - run: |
           python3 << 'PYEOF'
-          import re, pathlib, os
+          import pathlib, os
           build_file = list(pathlib.Path(".").rglob("build.gradle"))[0]
-          print(f"BUILD_FILE={build_file}")
           text = build_file.read_text()
           print("=== BEFORE ===")
           print(text)
-          # 1. Remove any mappings line we added before (Yarn)
+          # Remove ALL old mappings / officialMojang lines we tried
           lines = []
           for l in text.splitlines():
-              if 'mappings "net.fabricmc:yarn' in l:
-                  continue
-              if 'officialMojangMapping' in l:
-                  continue
+              if "officialMojangMapping" in l: continue
+              if "mappings " in l and "net.fabricmc:yarn" in l: continue
+              if "mappings " in l and "net.minecraft:mappings" in l: continue
               lines.append(l)
           text = "\n".join(lines)
-          # 2. Add officialMojangMappings block inside loom { }
-          # Find "loom {" and insert after it
-          if "officialMojangMappings" not in text:
-              if "loom {" in text:
-                  text = text.replace("loom {", "loom {\n    officialMojangMappings {\n        nameSyntheticMembers = false\n    }", 1)
-              else:
-                  text += "\nloom {\n    officialMojangMappings {\n        nameSyntheticMembers = false\n    }\n}\n"
+          # Add correct Mojang mappings for 26.3
+          # For Loom 1.9.2 + MC 26.3, this is the correct dependency
+          mappings_line = '    mappings "net.minecraft:mappings:26.3"'
+          if "dependencies {" in text:
+              text = text.replace("dependencies {", "dependencies {\n" + mappings_line, 1)
+          else:
+              text += f"\ndependencies {{\n{mappings_line}\n}}\n"
           print("=== AFTER ===")
           print(text)
           build_file.write_text(text)
