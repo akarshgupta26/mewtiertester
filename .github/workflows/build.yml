@@ -23,6 +23,12 @@ jobs:
           echo "Found: $BUILD_FILE"
           DIR=$(dirname "$BUILD_FILE")
           echo "DIR=$DIR" >> $GITHUB_ENV
+          echo "BUILD_FILE=$BUILD_FILE" >> $GITHUB_ENV
+      - run: |
+          sed -i "s/1.9.2/1.7.2/g" "$BUILD_FILE"
+          grep -n "loom" "$BUILD_FILE" | head -n 20
+        env:
+          BUILD_FILE: ${{ env.BUILD_FILE }}
       - run: gradle build
         working-directory: ${{ env.DIR }}
       - uses: actions/upload-artifact@v4
