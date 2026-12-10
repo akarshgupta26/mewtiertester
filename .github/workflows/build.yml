@@ -19,13 +19,45 @@ jobs:
           unzip -o MewTierTester-26.3.zip
           ls -R
       - run: |
-          BUILD_FILE=$(find . -name "build.gradle" -type f | head -n 1)
-          echo "BUILD_FILE=$BUILD_FILE"
-          # Remove old broken line
-          sed -i "/officialMojangMapping/d" "$BUILD_FILE"
-          # Find MC version from build.gradle or gradle.properties
-          MC=$(grep -rhoP 'minecraft_version\s*=\s*["'\'']?\K[0-9]+\.[0-9]+(\.[0-9]+)?' . --exclude-dir=.git | head -n 1)
-          if [ -z "$MC" ]; then MC="1.21.1"; fi
-          echo "MC VERSION = $MC"
-          # If no mappings line exists, add Yarn mappings
-          if !
+          python3 << 'PYEOF'
+          import re, pathlib
+          build_file = list(pathlib.Path(".").rglob("build.gradle"))[0]
+          print(f"BUILD_FILE={build_file}")
+          text = build_file.read_text()
+          print("=== BEFORE ===")
+          print(text)
+          # 1. Remove old officialMojang line
+          text = "\n".join([l for l in text.splitlines() if "officialMojangMapping" not in l])
+          # 2. Find MC version
+          m = re.search(r'minecraft_version\s*=\s*["\']([^"\']+)', text)
+          if not m:
+              m = re.search(r'minecraftVersion\s*=\s*["\']([^"\']+)', text)
+          mc = m.group(1) if m else "1.21.1"
+          print(f"MC_VERSION={mc}")
+          # 3. Remove any old mappings line
+          text = "\n".join([l for l in text.splitlines() if "mappings " not in l or "dependencies" in l])
+          # 4. For 26.x, use Mojang official mappings. For 1.21.x, use Yarn.
+          if mc.startswith("26") or mc.startswith("1.26"):
+              mappings_line = '    mappings "net.minecraft:mappings:26.3"'
+              # Actually Fabric Loom 1.9 expects yarn format, so try Mojang via loom config instead
+              # Fallback: use yarn for 26.3 if available
+              mappings_line = '    mappings "net.fabricmc:yarn:26.3+build.1:v2"'
+          else:
+              mappings_line = f'    mappings "net.fabricmc:yarn:{mc}+build.1:v2"'
+          print(f"MAPPINGS_LINE={mappings_line}")
+          # 5. Insert after dependencies {
+          text = text.replace("dependencies {", "dependencies {\n" + mappings_line, 1)
+          build_file.write_text(text)
+          print("=== AFTER ===")
+          print(text)
+          # Save DIR for next step
+          import os
+          with open(os.environ["GITHUB_ENV"], "a") as f:
+              f.write(f"DIR={build_file.parent}\n")
+          PYEOF
+      - run: gradle build
+        working-directory: ${{ env.DIR }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MewTierTester-jar
+          path: ${{ env.DIR }}/build/libs/*.jar
