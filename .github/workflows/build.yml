@@ -19,13 +19,18 @@ jobs:
           unzip -o MewTierTester-26.3.zip
           ls -R
       - run: |
-          # Fix Loom 1.9.2 -> 1.7.2 in EVERY file
-          grep -r "1.9.2" . --include="*.gradle" --include="*.properties" --include="*.toml" || echo "1.9.2 not in gradle files, checking all files"
-          find . -type f \( -name "*.gradle" -o -name "*.properties" -o -name "*.toml" \) -exec sed -i "s/1.9.2/1.7.2/g" {} +
-          echo "=== AFTER PATCH ==="
-          grep -r "loom" . --include="*.gradle" --include="*.properties" | head -n 20
+          echo "=== BEFORE ==="
+          grep -r "1.9.2\|officialMojangMapping\|fabric-loom" . --exclude-dir=.git --exclude-dir=.github || echo "not found"
+          # Patch 1.9.2 in ANY file type (including .kts)
+          grep -rl "1.9.2" . --exclude-dir=.git | xargs sed -i "s/1.9.2/1.7.2/g" || true
+          # Also fix the old method for Loom 1.9 if downgrade doesn't stick
+          grep -rl "officialMojangMapping" . --exclude-dir=.git | xargs sed -i "s/officialMojangMapping()/officialMojangMappings = true/" || true
+          echo "=== AFTER ==="
+          grep -r "1.7.2\|officialMojangMappings\|fabric-loom" . --exclude-dir=.git --exclude-dir=.github || echo "still not found"
       - run: |
           BUILD_FILE=$(find . -name "build.gradle*" -type f | head -n 1)
+          echo "BUILD_FILE=$BUILD_FILE"
+          cat "$BUILD_FILE"
           echo "DIR=$(dirname "$BUILD_FILE")" >> $GITHUB_ENV
       - run: gradle build
         working-directory: ${{ env.DIR }}
