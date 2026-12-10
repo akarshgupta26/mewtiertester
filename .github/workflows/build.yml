@@ -25,21 +25,21 @@ jobs:
           text = build_file.read_text()
           print("=== BEFORE ===")
           print(text)
-          # Remove ALL old mappings / officialMojang lines we tried
+          # 1. Remove any old broken lines
           lines = []
           for l in text.splitlines():
-              if "officialMojangMapping" in l: continue
-              if "mappings " in l and "net.fabricmc:yarn" in l: continue
-              if "mappings " in l and "net.minecraft:mappings" in l: continue
+              if "officialMojangMapping" in l:
+                  continue
+              if "net.fabricmc:yarn" in l and "mappings" in l:
+                  continue
+              if "mappings " in l and "net.minecraft:mappings" not in l:
+                  continue
               lines.append(l)
           text = "\n".join(lines)
-          # Add correct Mojang mappings for 26.3
-          # For Loom 1.9.2 + MC 26.3, this is the correct dependency
+          # 2. Add correct Mojang mappings for 26.3
           mappings_line = '    mappings "net.minecraft:mappings:26.3"'
-          if "dependencies {" in text:
+          if "net.minecraft:mappings" not in text:
               text = text.replace("dependencies {", "dependencies {\n" + mappings_line, 1)
-          else:
-              text += f"\ndependencies {{\n{mappings_line}\n}}\n"
           print("=== AFTER ===")
           print(text)
           build_file.write_text(text)
