@@ -8,30 +8,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-      - uses: gradle/actions/setup-gradle@v3
-        with:
-          gradle-version: '8.11.1'
       - run: |
           unzip -o MewTierTester-26.3.zip
-          ls -R
-      - run: |
-          BUILD_FILE=$(find . -name "build.gradle*" -type f | head -n 1)
-          echo "Found: $BUILD_FILE"
-          DIR=$(dirname "$BUILD_FILE")
-          echo "DIR=$DIR" >> $GITHUB_ENV
-          echo "BUILD_FILE=$BUILD_FILE" >> $GITHUB_ENV
-      - run: |
-          sed -i "s/1.9.2/1.7.2/g" "$BUILD_FILE"
-          grep -n "loom" "$BUILD_FILE" | head -n 20
-        env:
-          BUILD_FILE: ${{ env.BUILD_FILE }}
-      - run: gradle build
-        working-directory: ${{ env.DIR }}
-      - uses: actions/upload-artifact@v4
-        with:
-          name: MewTierTester-jar
-          path: ${{ env.DIR }}/build/libs/*.jar
+          echo "=== ALL GRADLE FILES ==="
+          find . -name "*.gradle" -o -name "*.properties" -o -name "*.toml" | head -n 20
+          echo "=== WHERE IS 1.9.2? ==="
+          grep -r "1.9.2" . --include="*.gradle" --include="*.properties" --include="*.toml" || echo "Not found in gradle files"
+          echo "=== BUILD.GRADLE ==="
+          cat MewTierTester/build.gradle
