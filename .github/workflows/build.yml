@@ -8,11 +8,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.11.1'
       - run: |
           unzip -o MewTierTester-26.3.zip
-          echo "=== ALL GRADLE FILES ==="
-          find . -name "*.gradle" -o -name "*.properties" -o -name "*.toml" | head -n 20
-          echo "=== WHERE IS 1.9.2? ==="
-          grep -r "1.9.2" . --include="*.gradle" --include="*.properties" --include="*.toml" || echo "Not found in gradle files"
-          echo "=== BUILD.GRADLE ==="
-          cat MewTierTester/build.gradle
+          ls -R
+      - run: |
+          # Fix Loom 1.9.2 -> 1.7.2 in EVERY file
+          grep -r "1.9.2" . --include="*.gradle" --include="*.properties" --include="*.toml" || echo "1.9.2 not in gradle files, checking all files"
+          find . -type f \( -name "*.gradle" -o -name "*.properties" -o -name "*.toml" \) -exec sed -i "s/1.9.2/1.7.2/g" {} +
+          echo "=== AFTER PATCH ==="
+          grep -r "loom" . --include="*.gradle" --include="*.properties" | head -n 20
+      - run: |
+          BUILD_FILE=$(find . -name "build.gradle*" -type f | head -n 1)
+          echo "DIR=$(dirname "$BUILD_FILE")" >> $GITHUB_ENV
+      - run: gradle build
+        working-directory: ${{ env.DIR }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MewTierTester-jar
+          path: ${{ env.DIR }}/build/libs/*.jar
