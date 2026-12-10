@@ -12,12 +12,18 @@ jobs:
         with:
           java-version: '21'
           distribution: 'temurin'
-      - run: ls -R
-      - run: chmod +x gradlew
-        working-directory: MewTierTester-26.3
+      - run: |
+          unzip -o MewTierTester-26.3.zip
+          ls -R
+      - run: |
+          GRADLEW=$(find . -name gradlew -type f | head -n 1)
+          echo "Found: $GRADLEW"
+          DIR=$(dirname "$GRADLEW")
+          echo "DIR=$DIR" >> $GITHUB_ENV
+          chmod +x "$GRADLEW"
       - run: ./gradlew build
-        working-directory: MewTierTester-26.3
+        working-directory: ${{ env.DIR }}
       - uses: actions/upload-artifact@v4
         with:
           name: MewTierTester-jar
-          path: MewTierTester-26.3/build/libs/*.jar
+          path: ${{ env.DIR }}/build/libs/*.jar
