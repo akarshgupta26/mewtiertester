@@ -1,4 +1,5 @@
-name: Build Mod
+name: Build MewTierTester
+
 on:
   push:
   workflow_dispatch:
@@ -7,48 +8,67 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Unzip MewTierTester-26.3.zip (if it is in the repo)
+        run: |
+          ZIP=$(find . -maxdepth 3 -type f -iname 'MewTierTester-26.3.zip' -not -path './.git/*' | head -n 1)
+          if [ -n "$ZIP" ]; then
+            echo "Unzipping $ZIP"
+            mkdir -p _unzipped
+            unzip -q -o "$ZIP" -d _unzipped
+          else
+            echo "No MewTierTester-26.3.zip found - using the files already in the repo."
+          fi
+
+      - name: Find the folder that contains build.gradle
+        run: |
+          BG=$(find . -type f -name build.gradle -not -path './.git/*' | awk '{ print length($0) " " $0 }' | sort -n | head -n 1 | cut -d' ' -f2-)
+          if [ -z "$BG" ]; then
+            echo "::error::No build.gradle found anywhere in the repo or the zip."
+            find . -maxdepth 3 -not -path './.git/*' | head -n 80
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$BG")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Project folder: $PROJECT_DIR"
+          ls -la "$PROJECT_DIR"
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
         with:
+          distribution: temurin
           java-version: '21'
-          distribution: 'temurin'
-      - uses: gradle/actions/setup-gradle@v3
+
+      - name: Set up Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
-      - run: |
-          unzip -o MewTierTester-26.3.zip
-          ls -R
-      - run: |
-          python3 << 'PYEOF'
-          import pathlib, os
-          build_file = list(pathlib.Path(".").rglob("build.gradle"))[0]
-          text = build_file.read_text()
-          print("=== BEFORE ===")
-          print(text)
-          # 1. Remove any old broken lines
-          lines = []
-          for l in text.splitlines():
-              if "officialMojangMapping" in l:
-                  continue
-              if "net.fabricmc:yarn" in l and "mappings" in l:
-                  continue
-              if "mappings " in l and "net.minecraft:mappings" not in l:
-                  continue
-              lines.append(l)
-          text = "\n".join(lines)
-          # 2. Add correct Mojang mappings for 26.3
-          mappings_line = '    mappings "net.minecraft:mappings:26.3"'
-          if "net.minecraft:mappings" not in text:
-              text = text.replace("dependencies {", "dependencies {\n" + mappings_line, 1)
-          print("=== AFTER ===")
-          print(text)
-          build_file.write_text(text)
-          with open(os.environ["GITHUB_ENV"], "a") as f:
-              f.write(f"DIR={build_file.parent}\n")
-          PYEOF
-      - run: gradle build
-        working-directory: ${{ env.DIR }}
-      - uses: actions/upload-artifact@v4
+
+      - name: Build (gradle build - no gradlew needed)
+        run: |
+          cd "$PROJECT_DIR"
+          gradle --version
+          gradle build --no-daemon --stacktrace
+
+      - name: Show built jars
+        run: ls -la "$PROJECT_DIR/build/libs"
+
+      - name: Upload jar
+        uses: actions/upload-artifact@v4
         with:
           name: MewTierTester-jar
-          path: ${{ env.DIR }}/build/libs/*.jar
+          path: ${{ env.PROJECT_DIR }}/build/libs/*.jar
+          if-no-files-found: error
+
+      - name: Upload build reports (only if the build failed)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MewTierTester-build-reports
+          path: |
+            ${{ env.PROJECT_DIR }}/build/reports
+            ${{ env.PROJECT_DIR }}/build/tmp
+          if-no-files-found: ignore
+          
